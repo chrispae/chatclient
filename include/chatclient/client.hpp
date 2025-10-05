@@ -14,7 +14,10 @@ class Client
 public:
     Client() = default;
 
-    ~Client() = default;
+    ~Client()
+    {
+        disconnect();
+    }
 
 public:
     void connect(const std::string &address, const int port)
