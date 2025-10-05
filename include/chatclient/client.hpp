@@ -56,6 +56,15 @@ public:
         std::cout << "Connected to " << address << " on port " << port << std::endl;
     }
 
+    void disconnect()
+    {
+        if (m_sockfd != -1)
+        {
+            shutdown(m_sockfd, SHUT_RDWR);
+            m_sockfd = -1;
+        }
+    }
+
 private:
     int m_sockfd{-1}; // socket file descriptor, will be set in connect()
 };
