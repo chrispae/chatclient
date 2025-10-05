@@ -13,29 +13,31 @@ class Client
 {
 public:
     Client() = default;
+
     ~Client() = default;
 
 public:
     void connect(const std::string &address, const int port)
     {
-        int sockfd = socket(AF_INET, SOCK_STREAM, 0);
-        if (sockfd < 0)
-        {
-            // Handle error
-            std::cout << "Socket creation failed" << std::endl;
-            return;
-        }
-
-        sockaddr_in server_addr;
-        struct hostent *server;
-        const char *addr = address.c_str();
-        server = gethostbyname(addr);
+        const char *hostaddr{address.c_str()};
+        hostent *server;
+        server = gethostbyname(hostaddr);
         if (server == NULL)
         {
-            std::cout << "No such host" << std::endl;
-            return;
+            std::cout << "Host " << address << " could not be found." << std::endl;
+            return; // TODO: throw exception or return negative status code
         }
 
+        int sockfd = socket(AF_INET, SOCK_STREAM, 0);
+        if (sockfd < 0)
+        // socket could not be created successfully
+        {
+            std::cout << "Socket creation failed" << std::endl;
+            return; // TODO: throw exception or return negative status code
+        }
+        m_sockfd = sockfd;
+
+        sockaddr_in server_addr;
         bzero((char *)&server_addr, sizeof(server_addr));
         server_addr.sin_family = AF_INET;
         bcopy((char *)server->h_addr,
@@ -43,10 +45,19 @@ public:
               server->h_length);
         server_addr.sin_port = htons(port);
 
-        const sockaddr *ccc = (struct sockaddr *)&server_addr;
-        int res = ::connect(sockfd, ccc, sizeof(*ccc));
-        std::cout << "Connect result: " << res << std::endl;
+        const sockaddr *ccc = reinterpret_cast<sockaddr *>(&server_addr);
+        int res = ::connect(m_sockfd, ccc, sizeof(*ccc));
+        if (res < 0)
+        {
+            std::cout << "Connection to " << address << " on port " << port << " failed." << std::endl;
+            return; // TODO: throw exception or return negative status code
+        }
+
+        std::cout << "Connected to " << address << " on port " << port << std::endl;
     }
+
+private:
+    int m_sockfd{-1}; // socket file descriptor, will be set in connect()
 };
 
 #endif // INCLUDE_CHATCLIENT_CLIENT_HPP
