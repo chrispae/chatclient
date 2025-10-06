@@ -8,6 +8,8 @@
 #include <netdb.h>
 #include <stdio.h>
 #include <string.h>
+#include <cstring>
+#include <unistd.h>
 
 class Client
 {
@@ -31,6 +33,11 @@ public:
             return; // TODO: throw exception or return negative status code
         }
 
+        /*
+         * Create a socket point
+         * AF_INET - IPv4 Internet protocols (alternative: AF_UNIX: local communication)
+         * SOCK_STREAM - Provides sequenced, reliable, two-way, connection-based (TCP) (alternative: UDP: SOCK_DGRAM)
+         */
         int sockfd = socket(AF_INET, SOCK_STREAM, 0);
         if (sockfd < 0)
         // socket could not be created successfully
@@ -43,9 +50,7 @@ public:
         sockaddr_in server_addr;
         bzero((char *)&server_addr, sizeof(server_addr));
         server_addr.sin_family = AF_INET;
-        bcopy((char *)server->h_addr,
-              (char *)&server_addr.sin_addr.s_addr,
-              server->h_length);
+        std::memcpy(&server_addr.sin_addr.s_addr, server->h_addr, server->h_length);
         server_addr.sin_port = htons(port);
 
         const sockaddr *ccc = reinterpret_cast<sockaddr *>(&server_addr);
@@ -59,11 +64,44 @@ public:
         std::cout << "Connected to " << address << " on port " << port << std::endl;
     }
 
+    void echo()
+    {
+        if (m_sockfd == -1)
+        {
+            std::cout << "Not connected to a server." << std::endl;
+            return; // TODO: throw exception or return negative status code
+        }
+
+        char recvbuffer[256];
+        char sendbuffer[256];
+        while (true)
+        // can only be broken by interrupt signal or error
+        {
+            std::cout << "Please enter the message: ";
+            std::cin.getline(sendbuffer, 255);
+            int n = write(m_sockfd, sendbuffer, strlen(sendbuffer));
+            if (n < 0)
+            {
+                std::cout << "Error writing to socket" << std::endl;
+                break;
+            }
+
+            int m = read(m_sockfd, recvbuffer, 255);
+            if (m < 0)
+            {
+                std::cout << "Error reading from socket" << std::endl;
+                break;
+            }
+
+            std::cout << "Response: " << std::string(recvbuffer, m) << std::endl;
+        }
+    }
+
     void disconnect()
     {
         if (m_sockfd != -1)
         {
-            shutdown(m_sockfd, SHUT_RDWR);
+            close(m_sockfd);
             m_sockfd = -1;
         }
     }
